@@ -2,10 +2,12 @@ import "reflect-metadata";
 import express from "express";
 import {
   AppStateManager,
+  PluginManager,
   RequestContextManager,
   RouterRegistrar,
   TYPES,
-  createAppContainer
+  createAppContainer,
+  createDevtoolsPlugin
 } from "./core/index.js";
 import {
   CategoriesModule,
@@ -13,7 +15,7 @@ import {
   TodosModule
 } from "./modules/index.js";
 
-const bootstrap = () => {
+const bootstrap = async () => {
   const app = express();
   app.use(express.json());
 
@@ -37,6 +39,7 @@ const bootstrap = () => {
   const requestContext = container.get<RequestContextManager>(
     TYPES.RequestContext
   );
+  const pluginManager = container.get<PluginManager>(TYPES.PluginManager);
 
   app.use(requestContext.middleware());
 
@@ -51,11 +54,26 @@ const bootstrap = () => {
 
   const port = Number(process.env.PORT ?? 3000);
 
-  app.listen(port, () => {
+  const isDevtoolsEnabled =
+    process.env.EXP_APP_DEVTOOLS === "true" ||
+    process.env.NODE_ENV !== "production";
+
+  if (isDevtoolsEnabled) {
+    await pluginManager.register(
+      createDevtoolsPlugin({ mountPath: "/_internal/devtools/ui" })
+    );
+  }
+
+  const server = app.listen(port, () => {
     console.log(`Server is listening on port http://localhost:${port}`);
   });
+
+  await pluginManager.activateAll(app, server);
 
   return app;
 };
 
-bootstrap();
+bootstrap().catch((error) => {
+  console.error("Failed to bootstrap application", error);
+  process.exitCode = 1;
+});

@@ -57,6 +57,10 @@ export class AppStateManager<TState extends AppStateShape = AppStateShape> {
     this.recentRequestLimit = config?.recentRequestLimit ?? 50;
   }
 
+  public snapshot(): TState {
+    return deepClone(this.state);
+  }
+
   public update(mutator: (state: TState) => void): void {
     mutator(this.state);
   }
@@ -73,6 +77,18 @@ export class AppStateManager<TState extends AppStateShape = AppStateShape> {
         previousSnapshot = deepClone(next);
       }
     );
+  }
+
+  public onStateChange(
+    callback: (state: TState, previous: TState) => void
+  ): () => void {
+    let previousSnapshot = this.snapshot();
+
+    return watch(() => this.snapshot(), (next, prev) => {
+      const previous = prev ?? previousSnapshot;
+      callback(next, previous);
+      previousSnapshot = next;
+    });
   }
 
   public addRequestRecord(record: RequestRecord): void {

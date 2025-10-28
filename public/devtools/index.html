@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>exp-app Devtools</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      }
+
+      body {
+        margin: 0;
+        display: grid;
+        grid-template-columns: 320px 1fr;
+        grid-template-rows: auto 1fr;
+        min-height: 100vh;
+        color: #e8eaed;
+        background: #202124;
+      }
+
+      header {
+        grid-column: 1 / -1;
+        padding: 1rem 1.5rem;
+        background: #303134;
+        border-bottom: 1px solid #3c4043;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+
+      header h1 {
+        font-size: 1.1rem;
+        margin: 0;
+        font-weight: 600;
+      }
+
+      header span {
+        font-size: 0.9rem;
+        color: #9aa0a6;
+      }
+
+      nav {
+        border-right: 1px solid #3c4043;
+        padding: 1rem;
+        overflow-y: auto;
+      }
+
+      nav h2 {
+        font-size: 0.9rem;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        margin-bottom: 0.5rem;
+        color: #9aa0a6;
+      }
+
+      nav ul {
+        list-style: none;
+        padding: 0;
+        margin: 0;
+      }
+
+      nav li {
+        margin-bottom: 0.4rem;
+      }
+
+      nav li span {
+        display: block;
+        padding: 0.35rem 0.5rem;
+        border-radius: 0.35rem;
+        cursor: pointer;
+        background: #3c4043;
+        transition: background 0.2s ease;
+        font-size: 0.9rem;
+      }
+
+      nav li span:hover,
+      nav li span.active {
+        background: #5f6368;
+      }
+
+      .plugin-entry {
+        display: flex;
+        flex-direction: column;
+        gap: 0.2rem;
+      }
+
+      .plugin-meta {
+        display: flex;
+        align-items: center;
+        gap: 0.35rem;
+        font-size: 0.85rem;
+        color: #e8eaed;
+      }
+
+      .status-pill {
+        padding: 0.15rem 0.45rem;
+        border-radius: 999px;
+        font-size: 0.7rem;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        background: #3c4043;
+        color: #e8eaed;
+      }
+
+      .status-pill.status-active {
+        background: rgba(52, 168, 83, 0.18);
+        color: #81c995;
+      }
+
+      .status-pill.status-activating {
+        background: rgba(251, 188, 4, 0.18);
+        color: #fdd663;
+      }
+
+      .status-pill.status-error {
+        background: rgba(234, 67, 53, 0.18);
+        color: #f28b82;
+      }
+
+      .status-pill.status-registered,
+      .status-pill.status-deactivated {
+        background: rgba(138, 180, 248, 0.18);
+        color: #aecbfa;
+      }
+
+      .plugin-state {
+        font-size: 0.75rem;
+        color: #9aa0a6;
+        word-break: break-word;
+      }
+
+      main {
+        padding: 1rem 1.5rem;
+        overflow-y: auto;
+      }
+
+      section {
+        margin-bottom: 1.5rem;
+      }
+
+      h3 {
+        font-size: 1rem;
+        margin-bottom: 0.75rem;
+      }
+
+      pre {
+        background: #111;
+        padding: 1rem;
+        border-radius: 0.5rem;
+        overflow: auto;
+        font-size: 0.85rem;
+        line-height: 1.4;
+        border: 1px solid #3c4043;
+      }
+
+      .status {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.4rem 0.6rem;
+        border-radius: 999px;
+        font-size: 0.85rem;
+        background: #3c4043;
+      }
+
+      .status span {
+        display: inline-block;
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+      }
+
+      .status.connected span {
+        background: #34a853;
+      }
+
+      .status.disconnected span {
+        background: #ea4335;
+      }
+
+      .toolbar {
+        display: flex;
+        gap: 0.5rem;
+      }
+
+      button {
+        border: none;
+        padding: 0.45rem 0.8rem;
+        border-radius: 0.4rem;
+        cursor: pointer;
+        background: #5f6368;
+        color: inherit;
+        font-size: 0.85rem;
+      }
+
+      button:hover {
+        background: #7c7f83;
+      }
+
+      .log {
+        background: #1a1c1e;
+        border: 1px solid #3c4043;
+        border-radius: 0.5rem;
+        padding: 0.75rem;
+        font-size: 0.85rem;
+        max-height: 160px;
+        overflow-y: auto;
+      }
+
+      .log-entry + .log-entry {
+        margin-top: 0.5rem;
+      }
+
+      .muted {
+        color: #9aa0a6;
+        font-size: 0.85rem;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div>
+        <h1>exp-app Devtools</h1>
+        <span id="gateway-status" class="status disconnected">
+          <span></span>
+          <strong>Disconnected</strong>
+        </span>
+      </div>
+      <div class="toolbar">
+        <button id="refresh-state">Request Snapshot</button>
+        <button id="clear-log">Clear Log</button>
+      </div>
+    </header>
+
+    <nav>
+      <section>
+        <h2>Plugins</h2>
+        <ul id="plugins-list"></ul>
+      </section>
+      <section>
+        <h2>Metrics</h2>
+        <pre id="metrics"></pre>
+      </section>
+    </nav>
+
+    <main>
+      <section>
+        <h3>Recent Requests</h3>
+        <pre id="requests"></pre>
+      </section>
+      <section>
+        <h3>Raw State</h3>
+        <pre id="raw-state"></pre>
+      </section>
+      <section>
+        <h3>Event Log</h3>
+        <div id="event-log" class="log"></div>
+      </section>
+    </main>
+
+    <script>
+      const stateEl = document.getElementById("raw-state");
+      const metricsEl = document.getElementById("metrics");
+      const requestsEl = document.getElementById("requests");
+      const statusEl = document.getElementById("gateway-status");
+      const pluginsEl = document.getElementById("plugins-list");
+      const eventLogEl = document.getElementById("event-log");
+      const refreshButton = document.getElementById("refresh-state");
+      const clearLogButton = document.getElementById("clear-log");
+
+      const renderJSON = (payload) => JSON.stringify(payload, null, 2);
+
+      const logEvent = (message, payload) => {
+        const entry = document.createElement("div");
+        entry.className = "log-entry";
+        const timestamp = new Date().toLocaleTimeString();
+        entry.innerHTML = `<span class="muted">[${timestamp}]</span> ${message}`;
+        if (payload) {
+          const pre = document.createElement("pre");
+          pre.textContent = renderJSON(payload);
+          entry.appendChild(pre);
+        }
+        eventLogEl.prepend(entry);
+      };
+
+      let socket;
+      const connect = () => {
+        const protocol = location.protocol === "https:" ? "wss" : "ws";
+        socket = new WebSocket(
+          `${protocol}://${location.host}/_internal/devtools`
+        );
+
+        socket.addEventListener("open", () => {
+          statusEl.classList.remove("disconnected");
+          statusEl.classList.add("connected");
+          statusEl.querySelector("strong").textContent = "Connected";
+          logEvent("Connected to devtools gateway");
+        });
+
+        socket.addEventListener("close", () => {
+          statusEl.classList.remove("connected");
+          statusEl.classList.add("disconnected");
+          statusEl.querySelector("strong").textContent = "Disconnected";
+          logEvent("Disconnected from devtools gateway");
+          setTimeout(connect, 1000);
+        });
+
+        socket.addEventListener("message", (event) => {
+          try {
+            const message = JSON.parse(event.data);
+            switch (message.type) {
+              case "devtools/welcome":
+                updateState(message.data.state);
+                updatePlugins(message.data.plugins);
+                logEvent("Welcome", message.data);
+                break;
+              case "state/update":
+              case "state/snapshot":
+                updateState(message.data);
+                logEvent(`State update via ${message.type}`);
+                break;
+              case "devtools/plugins":
+                updatePlugins(message.data);
+                logEvent("Plugins updated", message.data);
+                break;
+              case "devtools/error":
+                logEvent("Gateway error", message.data);
+                break;
+              default:
+                logEvent(`Unhandled message: ${message.type}`, message);
+            }
+          } catch (error) {
+            console.error("Failed to parse devtools message", error);
+          }
+        });
+      };
+
+      const requestSnapshot = () => {
+        if (socket?.readyState === WebSocket.OPEN) {
+          socket.send(
+            JSON.stringify({ type: "state/request", timestamp: Date.now() })
+          );
+        }
+      };
+
+      const updatePlugins = (plugins) => {
+        pluginsEl.innerHTML = "";
+        if (!plugins?.length) {
+          const empty = document.createElement("li");
+          empty.innerHTML = '<span class="muted">No plugins registered</span>';
+          pluginsEl.appendChild(empty);
+          return;
+        }
+
+        plugins.forEach((plugin) => {
+          const item = document.createElement("li");
+          const version = plugin.version
+            ? ` <span class="muted">v${plugin.version}</span>`
+            : "";
+          const description = plugin.description
+            ? `<span class="muted">${plugin.description}</span>`
+            : "";
+          const status = plugin.status ?? "registered";
+          const state = plugin.state ? renderJSON(plugin.state) : null;
+
+          item.innerHTML = `
+            <span class="plugin-entry">
+              <span class="plugin-meta">
+                <strong>${plugin.name}</strong>
+                ${version}
+                <span class="status-pill status-${status}">${status}</span>
+              </span>
+              ${description}
+              ${state ? `<pre class="plugin-state">${state}</pre>` : ""}
+            </span>
+          `;
+          pluginsEl.appendChild(item);
+        });
+      };
+
+      const updateState = (state) => {
+        stateEl.textContent = renderJSON(state);
+        metricsEl.textContent = renderJSON(state.metrics);
+        requestsEl.textContent = renderJSON(state.recentRequests);
+      };
+
+      refreshButton.addEventListener("click", requestSnapshot);
+      clearLogButton.addEventListener("click", () => {
+        eventLogEl.innerHTML = "";
+      });
+
+      connect();
+    </script>
+  </body>
+</html>

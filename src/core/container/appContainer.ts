@@ -1,4 +1,6 @@
 import { Container, ContainerModule, interfaces } from "inversify";
+import { DevtoolsStateGateway } from "../plugins/devtools/stateGateway.js";
+import { PluginManager } from "../plugins/pluginManager.js";
 import {
   AppStateConfig,
   AppStateManager,
@@ -38,9 +40,22 @@ export const createAppContainer = (
     .to(RequestContextManager)
     .inSingletonScope();
 
+  container
+    .bind<PluginManager>(TYPES.PluginManager)
+    .to(PluginManager)
+    .inSingletonScope();
+
+  container
+    .bind<DevtoolsStateGateway>(TYPES.DevtoolsGateway)
+    .to(DevtoolsStateGateway)
+    .inSingletonScope();
+
   if (modules.length > 0) {
     container.load(...modules);
   }
+
+  const pluginManager = container.get<PluginManager>(TYPES.PluginManager);
+  pluginManager.attachContainer(container);
 
   return container;
 };

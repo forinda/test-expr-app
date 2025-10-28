@@ -146,7 +146,7 @@ export const effect = (fn: () => unknown): (() => void) => {
   };
 };
 
-export const computed = <T>(getter: () => T): { readonly value: T } => {
+export const computed = <T>(getter: () => T) => {
   let cached: T;
   let dirty = true;
 
@@ -163,6 +163,75 @@ export const computed = <T>(getter: () => T): { readonly value: T } => {
       return cached!;
     }
   };
+};
+
+export interface Ref<T> {
+  value: T;
+}
+
+const convertToReactive = <T>(value: T): T => {
+  if (isObject(value)) {
+    return reactive(value) as unknown as T;
+  }
+
+  return value;
+};
+
+export const ref = <T>(value: T): Ref<T> => {
+  const wrapper = {
+    value: convertToReactive(value)
+  };
+
+  Object.defineProperty(wrapper, "__isRef", {
+    value: true
+  });
+
+  return reactive(wrapper) as Ref<T>;
+};
+
+export const isRef = <T>(value: unknown): value is Ref<T> =>
+  Boolean(value && typeof value === "object" && (value as { __isRef?: boolean }).__isRef);
+
+export const unref = <T>(value: T | Ref<T>): T =>
+  isRef(value) ? value.value : (value as T);
+
+export const toRef = <T extends object, K extends keyof T>(
+  target: T,
+  key: K
+): Ref<T[K]> => {
+  const descriptor = Object.getOwnPropertyDescriptor(target, key);
+  if (descriptor?.get || descriptor?.set) {
+    throw new Error("Cannot create ref for accessor property");
+  }
+
+  const r = {
+    get value() {
+      return target[key];
+    },
+    set value(newValue: T[K]) {
+      target[key] = newValue;
+    }
+  };
+
+  Object.defineProperty(r, "__isRef", {
+    value: true
+  });
+
+  return r as Ref<T[K]>;
+};
+
+export const toRefs = <T extends object>(target: T): {
+  [K in keyof T]: Ref<T[K]>;
+} => {
+  const ret = {} as {
+    [K in keyof T]: Ref<T[K]>;
+  };
+
+  Object.keys(target).forEach((key) => {
+    ret[key as keyof T] = toRef(target, key as keyof T);
+  });
+
+  return ret;
 };
 
 export const watch = <T>(
